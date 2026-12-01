@@ -82,6 +82,22 @@ describe('useChatStream', () => {
     vi.clearAllMocks()
   })
 
+  it('attaches run_summary to the assistant message (AGC-02)', async () => {
+    const run = {
+      run_id: 'r1', model: 'gpt-oss-120b', products: ['genai', 'speech'],
+      mermaid: 'flowchart LR', cards: [], duration_ms: 10, steps: [],
+    }
+    streamQueue.push(sse([{ delta: '要約' }, { trace_step: { phase: 'end' } }, { run_summary: run }]))
+    const { result } = setup()
+    await act(async () => {
+      await result.current.stream(userTurn, 'conv-1')
+    })
+    const last = result.current.msgs[result.current.msgs.length - 1]
+    expect(last.role).toBe('assistant')
+    expect(last.content).toBe('要約')
+    expect(last.run?.products).toEqual(['genai', 'speech'])
+  })
+
   it('builds the request payload from config (model, messages, tools)', async () => {
     streamQueue.push(sse([{ delta: 'hello' }]))
     const { result } = setup()

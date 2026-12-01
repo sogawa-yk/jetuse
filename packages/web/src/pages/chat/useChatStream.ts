@@ -130,6 +130,16 @@ export function useChatStream({ user, t, loadConvs, getConfig, onStreamStart }: 
           if (ev.tool_result) {
             appendToAssistant(`> ✓ ${ev.tool_result.name} 完了\n\n`)
           }
+          if (ev.run_summary) {
+            // 実行まとめ(AGC-02): 図とカードを回答の下に出すため assistant 発話へ載せる
+            const run = ev.run_summary
+            setMsgs((cur) => {
+              const next = [...cur]
+              const last = next[next.length - 1]
+              if (last?.role === 'assistant') next[next.length - 1] = { ...last, run }
+              return next
+            })
+          }
           if (ev.sdk_approvals && ev.sdk_state) {
             // Agents SDKの承認中断(FW-01b): 既存の承認カードUIに載せる
             sawDelta = true

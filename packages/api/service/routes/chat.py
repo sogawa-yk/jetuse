@@ -19,6 +19,7 @@ from jetuse_core import (
     rag_adb,
     rag_opensearch,
     rag_select_ai,
+    run_trace,
 )
 from jetuse_core import agents as agents_repo
 from jetuse_core import conversations as conv_repo
@@ -527,6 +528,10 @@ async def stream_chat_response(  # noqa: ANN202
         usage: dict | None = None
         cancelled = False
         upstream = None
+        # 実行トレース(AGC-02): エージェントループの既存イベントを横から観測し、
+        # trace_step / run_summary を足す。上流そのものは変えない
+        tracer: run_trace.RunTracer | None = None
+        traced = None
         try:
             gen_params = GenParams(
                 top_p=req.top_p,
@@ -572,6 +577,12 @@ async def stream_chat_response(  # noqa: ANN202
                     max_tool_hops=max_tool_hops,
                     extra_tools=file_tool_defs,
                 )
+                tracer = run_trace.RunTracer(
+                    MODELS[eff_model].label if eff_model in MODELS else eff_model,
+                    rag_backend=req.agent_rag_backend,
+                    attachments=[f["file_id"] for f in attachment_files],
+                )
+                traced = tracer.wrap(upstream)
             elif agent_def:
                 # ツールなしエージェント: instructionsをsystemとして付与(AGT-03)
                 agent_msgs = [
@@ -610,7 +621,7 @@ async def stream_chat_response(  # noqa: ANN202
                 )
             if req.conversation_id and req.persist_user:
                 persist("user", req.messages[-1].content)
-            for ev in upstream:
+            for ev in (traced if traced is not None else upstream):
                 if "delta" in ev:
                     parts.append(ev["delta"])
                 if "usage" in ev:
@@ -636,8 +647,13 @@ async def stream_chat_response(  # noqa: ANN202
             logger.exception("produce failed")
             put_event({"error": str(e)})
         finally:
+            if traced is not None:
+                traced.close()
             if upstream is not None:
                 upstream.close()  # 上流LLMストリームを打ち切る(CHAT-08)
+            if tracer is not None and not cancelled and tracer.steps:
+                # ツールを使ったターンだけ残す(素の応答まで行を増やさない)。失敗は無視
+                run_trace.save(user.subject, req.conversation_id, tracer)
             if req.conversation_id and parts:
                 persist("assistant", "".join(parts))
             if req.conversation_id and usage:

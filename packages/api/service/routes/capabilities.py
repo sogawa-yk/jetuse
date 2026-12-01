@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
+from jetuse_core import products
 from jetuse_core.auth import AuthContext, require_user
 from jetuse_core.capabilities import CAPABILITIES
 
@@ -30,5 +31,10 @@ async def list_capabilities(
     request: Request, user: Annotated[AuthContext, Depends(require_user)]
 ):
     """能力カタログ。出力形 {"capabilities": [{...descriptor, "openapi": {...}}]} は
-    将来「案2」へ内部を差し替えても変えない安定契約(specs/17 §3)。"""
-    return {"capabilities": build_catalog(request.app.openapi().get("paths", {}))}
+    将来「案2」へ内部を差し替えても変えない安定契約(specs/17 §3)。
+
+    `products` は製品カタログ(AGC-02・specs/21 §4)。構成図と製品カードの固定文の正本。"""
+    return {
+        "capabilities": build_catalog(request.app.openapi().get("paths", {})),
+        "products": products.catalog(),
+    }
