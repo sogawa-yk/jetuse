@@ -65,8 +65,9 @@ ADR-0032 の決定1（視覚 LLM `gemini-2.5-pro`）をそのまま使う（2026
 デモビルダー画面・生成デモ一覧・`spikes/sp3_03_scaffold`）は本 ADR と同じ PR で削除した（施主指示 2026-12-01）。
 SP1/SP2 の Demo エンティティ（`demos`・`demo_lease`・VPD など）は RAG・データセット・DB 照会が依存するため残す。
 削除前に公開済みの生成バンドルは、デモ削除時の後始末で引き続き回収する。
-生成 CI の infra（`dev-app/gen.tf`・`infra/images/gen-ci/`・`deploy-dev.yml` の gen-images 段・Vault 連携）は
-apply でリソースを消すことになるため、人間承認のうえ別 PR で撤去する。
+生成 CI の infra（`dev-app/gen.tf`・`infra/images/gen-ci/`・`deploy-dev.yml` の gen-images 段・
+API への Vault 配線）は、施主承認（2026-12-01）のうえ後続 PR で撤去した。ORASEJAPAN 鍵材料の
+Vault（`vault.tf`）は `prevent_destroy` と削除猶予期間があるため器だけ残し、破棄は break-glass で別途行う。
 `builder_sessions` 表（migration 025〜027）は `schema_migrations` との整合のため残す。
 
 ### 決定7: Internal 固有として `internal-dev` 起点で進める

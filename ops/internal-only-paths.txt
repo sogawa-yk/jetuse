@@ -15,7 +15,6 @@
 # --- Internal 専用の CI / 配備 ---
 .github/workflows/deploy-dev.yml
 infra/terraform/environments/dev-app/
-infra/images/gen-ci/
 
 # --- デモプラットフォーム（SP1〜SP3）---
 specs/18-sp2-demo-tenancy.md
