@@ -13,6 +13,7 @@ from jetuse_core import (
     agent_db_tools,
     agent_file_tools,
     agent_files,
+    agent_media_tools,
     audit,
     guardrails,
     moderation,
@@ -375,7 +376,7 @@ async def stream_chat_response(  # noqa: ANN202
         # DB 系ツール(AGC-03): 添付があれば取り込み(load_table)も、常に照会(ask_database)を載せる
         file_tool_defs = file_tool_defs + agent_db_tools.db_tools(
             user.subject, with_files=bool(attachment_files)
-        )
+        ) + agent_media_tools.media_tools(user.subject, with_files=bool(attachment_files))
 
     # エージェント定義の適用(AGT-03)
     agent_def: dict | None = None

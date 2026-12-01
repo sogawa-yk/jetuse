@@ -7,9 +7,10 @@
 import asyncio
 import logging
 import pathlib
+import urllib.parse
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 
 from jetuse_core import agent_files
 from jetuse_core.auth import AuthContext, require_user
@@ -80,6 +81,29 @@ async def get_file(file_id: str, user: Annotated[AuthContext, Depends(require_us
     if rec is None:
         raise HTTPException(status_code=404, detail="file not found")
     return agent_files.public_view(rec)
+
+
+@router.get("/api/files/{file_id}/content")
+async def get_file_content(
+    file_id: str, user: Annotated[AuthContext, Depends(require_user)]
+):
+    """本体を返す(ツールが作った文字起こし・読み取り結果などを利用者が持ち帰るため)。"""
+    _require_available()
+    rec = await asyncio.to_thread(agent_files.get_file, user.subject, file_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail="file not found")
+    data = await asyncio.to_thread(agent_files.read_bytes, rec)
+    ascii_name = rec["filename"].encode("ascii", "replace").decode().replace('"', "_")
+    quoted = urllib.parse.quote(rec["filename"])
+    return Response(
+        content=data,
+        media_type=rec["media_type"],
+        headers={
+            "Content-Disposition":
+                f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quoted}",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.delete("/api/files/{file_id}")
