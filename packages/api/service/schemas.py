@@ -75,6 +75,10 @@ class ChatRequest(BaseModel):
     # 画像入力(MM-01): data URI。最終userメッセージに適用(当該ターンのみ・永続化なし)
     # 上限10枚=映像分析のフレーム数を許容(チャットUIは4枚に制限)
     images: list[str] | None = Field(default=None, max_length=10)
+    # チャット添付(AGC-01・specs/21 §1): POST /api/files が返した file_id。会話中の添付を
+    # 毎ターン送り直す(エージェントはステートレスなので、前のターンの添付も一覧に要る)。
+    # エージェントループ(agent=true)専用。中身は渡さず、一覧だけをエージェントに添える
+    attachments: list[str] | None = Field(default=None, max_length=20)
     # 監査の機能ラベル(SEC-02。例: usecase:<id> / video / voicechat)
     source: str | None = Field(default=None, max_length=80, pattern=r"^[a-zA-Z0-9:_-]+$")
     # Agents SDK承認往復(FW-01b): 中断時のsdk_stateを返送し、call_id→可否を添える

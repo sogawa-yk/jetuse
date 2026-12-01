@@ -47,6 +47,15 @@ vLLM は使わない。internal-dev のビルダー（specs/19）は廃止。マ
   次のツールへ file_id で渡せるようにする。
 - 保持期間: 既定 7 日で自動削除（実データを入れる利用者がいる前提。値は設定で変える）。
   保持期間はチャット上で利用者に明示する。
+- AGC-01 の実装で決めたこと（2026-12-01）:
+  - 置き場は `AGENT_FILES_BUCKET`、未設定なら `SPEECH_BUCKET` の `agent-files/{owner の sha1}/{file_id}/` 配下。
+    文字起こしは同じバケットの実体を Speech に読ませるので、既定で同居させる（IAM を増やさない）。
+  - 添付時に一度だけ中身を読み、尺・行数・列・シート・頁数を台帳の `meta` に入れる。`inspect_file` は台帳を引くだけ。
+  - エージェントはステートレスなので、クライアントは**会話中の添付をすべて**毎ターン `attachments` で送り直す。
+    一覧は最後の user 発話の直前に system として差し込む。
+  - 期限切れの掃除は `POST /api/files` のついでに少しずつ行う（専用のジョブは置かない）。
+  - 受ける形式は拡張子の許可リスト（音声・動画・PDF・画像・CSV/TSV/TXT/MD/JSON/SQL・xlsx）。上限 100MB。
+    PAR 直アップロードは大きい動画を扱う AGC-05 で足す。
 
 ## 2. ツール一覧（AGC-02 ほか）
 
@@ -80,6 +89,9 @@ vLLM は使わない。internal-dev のビルダー（specs/19）は廃止。マ
 文字起こし・映像分析は数分かかる。API Gateway の readTimeout は最大 300 秒（CLAUDE.md）。
 
 - ツール内でジョブを投げ、完了まで待つ間は SSE に `trace_step`（`status=running`・経過秒）と keepalive を流す。
+- AGC-01 の暫定: `transcribe_audio` は `AGENT_TRANSCRIBE_WAIT_SECONDS`（既定 200 秒）まで待ち、
+  超えたら `status=running` と `job_id` を返す。モデルは同じ file_id と job_id で呼び直して続きを取る。
+  job_id は出力先がそのファイルの置き場であることを照合してから読む（他人のジョブを読ませない）。
 - 240 秒を超えそうなら「実行中」でターンを閉じ（`run_pending` イベント）、ジョブ完了後に
   利用者の操作なしで続きを再開する。再開の方式（クライアントのポーリング / サーバ側の続行）は
   **AGC-06 で実測してから決める**（未決事項 §8）。

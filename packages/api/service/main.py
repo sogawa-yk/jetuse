@@ -75,6 +75,7 @@ from .routes import (
     conversations,
     dbchat,
     demos,
+    files,
     health,
     minutes,
     usecases,
@@ -168,6 +169,7 @@ def create_app() -> FastAPI:
     app.include_router(capabilities.router)
     app.include_router(demos.router)
     app.include_router(video.router)
+    app.include_router(files.router)  # チャット添付(AGC-01)
     app.include_router(demos.crud_router)  # Demo CRUD(SP2-01 / specs/18 §2)
 
     app.include_router(health.router)

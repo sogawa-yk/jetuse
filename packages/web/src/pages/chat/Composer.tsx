@@ -6,13 +6,18 @@ import { type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { NavIcon } from '../../components/icons'
 import { usePrefs } from '../../prefs'
-import type { ModelInfo, Preset } from './types'
+import type { Attachment, ModelInfo, Preset } from './types'
 
 // 匿名利用可能な公開MCPのプリセット(実機確認済み — AGT-01c)
 const MCP_PRESETS = [
   { label: 'deepwiki', url: 'https://mcp.deepwiki.com/mcp', desc: 'GitHubリポジトリ解説' },
   { label: 'Microsoft Learn', url: 'https://learn.microsoft.com/api/mcp', desc: 'MS公式ドキュメント' },
 ]
+
+// 添付できる形式(サーバ側 agent_files.MEDIA_TYPES と揃える)
+const FILE_ACCEPT =
+  '.mp3,.wav,.m4a,.ogg,.webm,.flac,.aac,.mp4,.mov,.pdf,.png,.jpg,.jpeg,.webp,.gif,' +
+  '.csv,.tsv,.txt,.md,.json,.sql,.xlsx'
 
 export type ComposerProps = {
   // エージェント
@@ -68,6 +73,12 @@ export type ComposerProps = {
   setImages: (fn: (cur: string[]) => string[]) => void
   isVision: boolean
   addImages: (files: FileList | null) => void
+  // ファイル添付(AGC-01): エージェントが OCI の AI 製品で処理する
+  files: Attachment[]
+  setFiles: (fn: (cur: Attachment[]) => Attachment[]) => void
+  canAttachFiles: boolean
+  uploading: boolean
+  addFiles: (files: FileList | null) => void
   // モデル
   model: string
   setModel: (v: string) => void
@@ -123,6 +134,29 @@ export function Composer(p: ComposerProps) {
               </button>
             </span>
           ))}
+        </div>
+      )}
+      {(p.files.length > 0 || p.uploading) && (
+        <div className="mx-auto mb-2 flex max-w-3xl flex-wrap items-center gap-2 text-xs">
+          {p.files.map((f) => (
+            <span
+              key={f.file_id}
+              className="flex items-center gap-1 rounded-rw border border-line bg-surface px-2 py-1"
+            >
+              <NavIcon name="document" className="h-3.5 w-3.5" />
+              <span className="max-w-[12rem] truncate">{f.filename}</span>
+              <button
+                type="button"
+                aria-label={`remove ${f.filename}`}
+                onClick={() => p.setFiles((cur) => cur.filter((x) => x.file_id !== f.file_id))}
+                className="px-0.5 text-ink-muted hover:text-action"
+              >
+                ✕
+              </button>
+            </span>
+          ))}
+          {p.uploading && <span className="text-ink-muted">{t('chat.attachFileUploading')}</span>}
+          <span className="text-ink-muted">{t('chat.attachFileRetention')}</span>
         </div>
       )}
       <form
@@ -197,6 +231,29 @@ export function Composer(p: ComposerProps) {
                 </option>
               ))}
             </select>
+          )}
+          {p.canAttachFiles && (
+            <>
+              <input
+                type="file"
+                accept={FILE_ACCEPT}
+                multiple
+                id="chat-file-input"
+                className="hidden"
+                onChange={(e) => {
+                  p.addFiles(e.target.files)
+                  e.target.value = ''
+                }}
+              />
+              <label
+                htmlFor="chat-file-input"
+                title={t('chat.attachFile')}
+                aria-label={t('chat.attachFile')}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-rw border border-line text-ink-muted hover:border-action hover:text-action"
+              >
+                <NavIcon name="document" className="h-[18px] w-[18px]" />
+              </label>
+            </>
           )}
           {p.isVision && (
             <>

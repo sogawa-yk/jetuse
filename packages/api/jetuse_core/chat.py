@@ -700,6 +700,7 @@ def stream_agent(
     rag_backend: str = "vector_store",
     rag_owner: str = "",
     max_tool_hops: int | None = None,
+    extra_tools: list[Any] | None = None,
 ) -> Iterator[ChatEvent]:
     """エージェントモード(AGT-01)。ツール付きResponses呼び出しをループする。
 
@@ -712,6 +713,8 @@ def stream_agent(
       レジストリに載せ、JetUse がサーバー側で代理実行する
     - rag_backend='adb': 文書検索を Vector Store の file_search built-in ではなく
       `rag_adb` の検索(チャンク単位の出典)で行う。既定は現行どおり vector_store
+    - extra_tools: そのターンだけ足す組込ツール(AGC-01 の添付ツール等)。owner に
+      束縛済みの ToolDef を呼び出し側が渡す。enabled_tools では絞らない
     - 文書検索(AGT-05)は**ホップを消費しない**。別枠の上限
       (`AGENT_MAX_DOC_SEARCHES`)で数え、そちらに達したら検索ツールだけ外して
       業務の手続きは続ける。built-in 経路はもともと消費しないので挙動不変
@@ -728,7 +731,11 @@ def stream_agent(
     )
     # そのターン限りのレジストリ。組込を後勝ちにして外部ツールの名前衝突を無害化する
     # (登録時にも予約名を弾いているが、実行段でも組込が上書きされないようにする)
-    registry = {**{t.name: t for t in (http_tools or [])}, **TOOLS}
+    registry = {
+        **{t.name: t for t in (http_tools or [])},
+        **{t.name: t for t in (extra_tools or [])},
+        **TOOLS,
+    }
     if rag_tool is not None:
         registry[rag_tool.name] = rag_tool
     model = MODELS[model_key]
@@ -753,7 +760,8 @@ def stream_agent(
         1 for tr in (tool_results or []) if not _is_doc_search_result(tr, rag_tool)
     ) >= results_cap
     all_tools = _build_agent_tools(
-        enabled_tools, mcp_servers, auto_tools, rag_store, http_tools, rag_tool
+        enabled_tools, mcp_servers, auto_tools, rag_store,
+        (http_tools or []) + (extra_tools or []), rag_tool,
     )
     if force_answer:
         all_tools = []

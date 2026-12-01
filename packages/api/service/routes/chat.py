@@ -9,8 +9,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
-from jetuse_core import agents as agents_repo
 from jetuse_core import (
+    agent_file_tools,
+    agent_files,
     audit,
     guardrails,
     moderation,
@@ -19,6 +20,7 @@ from jetuse_core import (
     rag_opensearch,
     rag_select_ai,
 )
+from jetuse_core import agents as agents_repo
 from jetuse_core import conversations as conv_repo
 from jetuse_core import http_tools as http_tools_repo
 from jetuse_core import mcp_servers as mcp_repo
@@ -49,6 +51,10 @@ NON_RESPONSES_RAG_BACKENDS = {
     "opensearch": (rag_opensearch, "OpenSearch"),
     "adb": (rag_adb, "Oracle AI Database"),
 }
+
+_FILES_UNAVAILABLE = (
+    "チャット添付は未設定です(AGENT_FILES_BUCKET または SPEECH_BUCKET)"
+)
 
 # stream_chat / stream_agent は tests が `service.main` 上で monkeypatch するため、
 # 呼び出し時に service.main 経由で解決する(lazy import で循環を回避)。
@@ -345,6 +351,25 @@ async def stream_chat_response(  # noqa: ANN202
         if sum(len(u) for u in req.images) > 10 * 1024 * 1024:
             raise HTTPException(status_code=413, detail="images too large (max 10MB total)")
 
+    # チャット添付(AGC-01・specs/21 §1): エージェントループ専用。中身は渡さず一覧だけを添え、
+    # 中身は owner に束縛した添付ツール(inspect_file / transcribe_audio)で読ませる。
+    # 1 件でも引けなければ 404(他人の file_id・期限切れも「存在しない」扱い)
+    attachment_files: list[dict] = []
+    file_tool_defs: list = []
+    if req.attachments:
+        if not req.agent or req.agent_id or req.rag:
+            raise HTTPException(
+                status_code=422, detail="attachments require agent mode (agent=true)"
+            )
+        if not agent_files.available():
+            raise HTTPException(status_code=503, detail=_FILES_UNAVAILABLE)
+        attachment_files = await asyncio.to_thread(
+            agent_files.get_files, user.subject, req.attachments
+        )
+        if len(attachment_files) != len(dict.fromkeys(req.attachments)):
+            raise HTTPException(status_code=404, detail="attachment not found")
+        file_tool_defs = agent_file_tools.file_tools(user.subject)
+
     # エージェント定義の適用(AGT-03)
     agent_def: dict | None = None
     if req.agent_id:
@@ -516,9 +541,17 @@ async def stream_chat_response(  # noqa: ANN202
             )
             if use_agent_loop:
                 # エージェントモード(AGT-01/03): ステートレス・短期メモリ非統合
+                agent_msgs = [m.model_dump() for m in req.messages]
+                if attachment_files:
+                    # 添付の一覧は最後の user 発話の直前に system として差し込む
+                    # (履歴の先頭に置くと、長い会話で直近の指示から遠くなる)
+                    agent_msgs.insert(len(agent_msgs) - 1, {
+                        "role": "system",
+                        "content": agent_files.attachment_note(attachment_files),
+                    })
                 upstream = _stream_agent(
                     eff_model,
-                    [m.model_dump() for m in req.messages],
+                    agent_msgs,
                     req.temperature,
                     user=user.subject,
                     auto_tools=(
@@ -537,6 +570,7 @@ async def stream_chat_response(  # noqa: ANN202
                     rag_backend=req.agent_rag_backend,  # AGT-04
                     rag_owner=rag_ns,
                     max_tool_hops=max_tool_hops,
+                    extra_tools=file_tool_defs,
                 )
             elif agent_def:
                 # ツールなしエージェント: instructionsをsystemとして付与(AGT-03)

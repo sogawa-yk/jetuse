@@ -28,6 +28,10 @@ docs/decisions/ADR-0023-opencode-integration.md
 specs/21-agentic-chat.md
 docs/decisions/ADR-0033-agentic-chat-single-path.md
 tasks/AGC-
+packages/api/jetuse_core/agent_files.py
+packages/api/jetuse_core/agent_file_tools.py
+packages/api/service/routes/files.py
+packages/api/tests/test_agent_files.py
 
 # --- Internal 固有の検証レポート・チケット ---
 # NOTE: docs/verification/ 全体を「証跡だから中立」として除外してはならない。

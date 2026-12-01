@@ -1,6 +1,15 @@
 /** chat/ 配下で共有する型定義(chat.tsx分割: review-validation.md §5) */
 
-export type Msg = { role: 'user' | 'assistant'; content: string; images?: string[] }
+/** チャット添付(AGC-01)。POST /api/files の応答のうち画面とリクエストで使う分。 */
+export type Attachment = { file_id: string; filename: string; media_type: string; bytes: number }
+
+export type Msg = {
+  role: 'user' | 'assistant'
+  content: string
+  images?: string[]
+  /** そのターンで添付したファイル(AGC-01)。以後のターンでも一覧として送り直す。 */
+  attachments?: Attachment[]
+}
 
 export type ToolCall = {
   kind?: string
