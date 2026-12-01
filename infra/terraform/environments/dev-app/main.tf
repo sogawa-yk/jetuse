@@ -35,8 +35,7 @@ module "container_instance" {
   ocpus            = var.ocpus
   memory_gb        = var.memory_gb
   # プレビューは認証オフ。region/compartment は上位変数から導出、残りはフラット変数から。
-  # SP3-08: 生成 runtime(oci-ci)の配線は gen.tf の local.generation_env を merge。
-  environment_variables = merge(local.generation_env, {
+  environment_variables = {
     AUTH_MODE           = var.auth_mode
     AUTH_REQUIRED       = "false"
     OCI_REGION          = var.region
@@ -50,9 +49,8 @@ module "container_instance" {
     ADB_QUERY_USER      = var.adb_query_user
     ADB_QUERY_PASSWORD  = var.adb_query_password
     ADB_WALLET_PASSWORD = var.adb_wallet_password
-    # 生成 SPA バンドル配信(demo-bundles/)+RAG。app-session は配信の認可(§3.5)に必須
-    RAG_BUCKET         = var.rag_bucket
-    APP_SESSION_SECRET = var.app_session_secret
+    # RAG 文書(とデモビルダー廃止前に公開した demo-bundles/ の回収先)の保管バケット
+    RAG_BUCKET = var.rag_bucket
     # RUN_DB_BOOTSTRAP は設定しない — 共有 loop ADB への migrate/ADMIN 変更を自動 push デプロイに
     # 含めない設計を維持(review-1 B002 / codex review-1 B001)。dbchat の Select AI は RP を使う。
     # ENABLE_RESOURCE_PRINCIPAL は承認済みの一回手動セットアップ(ops/setup-select-ai-rp.py)。
@@ -60,12 +58,9 @@ module "container_instance" {
     SELECT_AI_CREDENTIAL = "OCI$RESOURCE_PRINCIPAL"
     # 議事録/音声(speech)の保管バケット。空なら speech は 503 のまま。
     SPEECH_BUCKET = var.speech_bucket
-    # SP3-06/09 生成系(共有テナンシの鍵材料は env に置かない — Vault シークレット vault.tf。
-    # API が RP で取得し in-memory 署名。未 seed/取得失敗は共有モデルのみ 403 の fail-closed)
-    GENERATION_PROXY_URL        = var.generation_proxy_url
-    GEN_SHARED_COMPARTMENT_OCID = var.gen_shared_compartment_ocid
-    GEN_SHARED_SECRET_OCID      = oci_vault_secret.gen_shared.id
-  })
+    # デモビルダー(SP3)の生成系 env(GENERATION_* / GEN_SHARED_* / APP_SESSION_SECRET)は
+    # ADR-0033 決定6 で撤去した。
+  }
   registry_username = var.registry_username
   registry_password = var.registry_password
 }

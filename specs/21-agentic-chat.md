@@ -156,7 +156,7 @@ vLLM は使わない。internal-dev のビルダー（specs/19）は廃止。マ
 | AGC-05 | `analyze_video`・`extract_document`・`describe_image`・`translate_text` | 10 分程度の動画で要約が返る |
 | AGC-06 | 非同期ツールの 300 秒対策の実測と方式決定 | 比較を `docs/comparison/` に残す |
 | AGC-07 | マイク入力の統合・`synthesize_speech` | マイクで話した指示が実行される |
-| AGC-08 | 残りツール・画面と実行経路（Select AI Agent / Hosted）の整理、生成 CI の infra 撤去（ビルダーのアプリコードは AGC-00 で削除済み） | ナビがチャットと設定だけ。削除前にタグ |
+| AGC-08 | 残りツール・画面と実行経路（Select AI Agent / Hosted）の整理（ビルダーのアプリコードと生成 CI の infra は AGC-00 で撤去済み。残るは Vault の破棄のみ） | ナビがチャットと設定だけ。削除前にタグ |
 
 各タスクのチケットは承認後に `tasks/AGC-xx.md`（docs/plan.md §16 の書式）で起票する。
 

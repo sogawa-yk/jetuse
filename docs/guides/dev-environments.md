@@ -169,7 +169,7 @@ DB も checkout も Public 集合で差が 0 になるからで、これが 2026
 - 流れ: API イメージ build → OCIR push（tag=`<branch>-<short-sha>`、リポジトリは既存の
   `jetuse-dev-api` 系譜）→ RM スタック更新（tf 構成 zip + `image_url` 変数。他の変数は
   マージで温存）→ RM job で plan+apply → SPA build → SPA バケット同期 → gateway smoke
-  （/api/health・SPA・/api/chat/models・ビルダーのモデル一覧 8 個）。
+  （/api/health・SPA・/api/chat/models）。
 - SPA オブジェクトは **terraform 管理にしない**（SP3-07 で dev-app の spa.tf を廃止）。
   スタックはバケット+PAR のみ管理し、dist と config.json は上記 CLI アップロードが正
   （index.html を最後に公開・旧ハッシュ付きアセットは配信中クライアント保護のため残置）。
@@ -179,7 +179,6 @@ DB も checkout も Public 集合で差が 0 になるからで、これが 2026
   （従来どおり。api area の deploy_cmd と同一）。
 - **共有スタック 1 本のため apply は直列**: workflow の `concurrency: dev-app-deploy`
   （cancel-in-progress）+ スクリプト側の先行 RM job 完了待ちの二段構え。`destroy` は扱わない（禁止）。
-- 生成（ビルダーの generate 実行）はデプロイ環境ではまだ動かない — 実 CI ランタイムは SP3-08。
 
 ### 必要な GitHub Secrets（登録は人間ゲート — 値は絶対にコミットしない）
 
@@ -198,48 +197,17 @@ DB も checkout も Public 集合で差が 0 になるからで、これが 2026
 | `OCIR_USERNAME` | OCIR docker login | `<namespace>/<ユーザー名>`（`podman login --get-login kix.ocir.io` の値） |
 | `OCIR_AUTH_TOKEN` | OCIR docker login | OCI コンソール → プロファイル → Auth Tokens で生成 |
 
-### 環境依存値・秘匿値のシード（ORASEJAPAN 材料 / RAG_BUCKET / APP_SESSION_SECRET）
-
-生成 gpt-5 系（共有テナンシ）の鍵材料・アプリ秘匿値は **GitHub Secrets には置かない**。
-SP3-09 以降、鍵材料は **RM スタック変数にも置かない** — jetuse:dev の OCI Vault シークレット
-（`jetuse-dev-app-gen-shared`、JSON: `user`/`tenancy`/`fingerprint`/`region`/`key_pem`。
-vault.tf が software 保護キーの Vault ごと管理・destroy 禁止）に置く:
+### 環境依存値のシード（RAG_BUCKET / SPEECH_BUCKET）
 
 ```bash
-# ローカル（~/.oci/config に ORASEJAPAN プロファイル、.env に GEN_SHARED_PROFILE /
-# GEN_SHARED_COMPARTMENT_OCID / RAG_BUCKET / APP_SESSION_SECRET がある環境）で。
-# 初回は先に apply（Vault/Secret の作成）→ seed-env の順
+# ローカル（.env に RAG_BUCKET、必要なら SPEECH_BUCKET がある環境）で
 ops/deploy-dev-app.sh seed-env
 ```
 
-seed-env は ①`~/.oci` のプロファイルから鍵材料を読んで Vault シークレットへ新版投入
-（実値は argv にも RM 変数にも出さない）、②非鍵材料（`gen_shared_compartment_ocid`・
-`rag_bucket`・`app_session_secret`）を RM 変数へマージ、③旧 SP3-07 方式の鍵材料変数
-（`gen_shared_{profile,user_ocid,tenancy_ocid,fingerprint,region,key_pem_b64}`）を
-スタックから除去する（冪等 — 再実行可）。
+seed-env は `rag_bucket`・`speech_bucket` を RM スタック変数へマージし、デモビルダー（SP3）時代の
+変数（`gen_shared_*`・`app_session_secret`・`generation_proxy_url`）をスタックから除去する（冪等）。
 
-`RAG_BUCKET` は生成 SPA バンドル（`demo-bundles/` prefix）と RAG 文書の保管バケット、
-`APP_SESSION_SECRET` は生成 SPA 配信の app-session HMAC 鍵。未設定だと ready デモの
-`/app/` 配信が 404 / app-session が 500 になる（fail-closed）。
+デモビルダーは ADR-0033 決定6 で廃止した。ORASEJAPAN 共有テナンシ鍵材料の Vault（`vault.tf`）は
+`prevent_destroy` のため器だけ残っており、API へは配線していない。破棄は削除猶予期間があるため
+人間ゲート付きの break-glass で別途行う。
 
-コンテナ側は `GEN_SHARED_SECRET_OCID`（tf が配線・非鍵材料）を受け、共有モデルの初回
-リクエスト時に `jetuse_core.gen_shared_vault` がリソースプリンシパル（DG jetuse-internal-dg）
-で取得して **in-memory 署名**を構成する（鍵をディスク・環境変数に出さない）。未 seed
-（placeholder）・取得失敗は共有モデルのみ 403 の fail-closed で、API は起動継続・値はログ非出力。
-ローカル開発は従来どおり `GEN_SHARED_PROFILE`（~/.oci）— `GEN_SHARED_SECRET_OCID` が
-設定されていればそちらが優先（fallback はしない）。
-
-**ローテーション手順**: ~/.oci の ORASEJAPAN プロファイルを新しい API 鍵に更新 →
-`ops/deploy-dev-app.sh seed-env`（シークレット新版投入）→ **API コンテナ再起動**
-（`oci container-instances container-instance restart --wait-for-state SUCCEEDED`）で反映。
-再起動は必須である — user principal（API 鍵）は期限切れしないため、`gen_shared_vault` は
-成功した署名をプロセス生涯キャッシュし、**周期・401 の自動再取得は持たない**（いずれも同期
-Vault I/O をイベントループ上で走らせるため封じた — SP3-09 codex review-2 M001）。旧鍵を
-失効させる場合は、新版 seed → 再起動で新鍵が有効になったことを確認してから失効させること。
-
-### sign_proxy の配備方式（SP3-07 で確定）
-
-署名プロキシは **API プロセス内 mount**（`service.main` が `/gen-proxy` に mount）。
-API Gateway は `/api/*` と SPA しかルートしないため公開されず、VCN 内（SP3-08 の生成 CI）
-からは `http://<API CI の private IP>:8000/gen-proxy/v1` で到達する。自テナンシモデルの署名は
-`AUTH_MODE=resource_principal` でリソースプリンシパル、共有テナンシは上記プロファイルを使う。

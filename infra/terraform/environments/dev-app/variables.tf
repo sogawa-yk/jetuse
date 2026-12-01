@@ -122,7 +122,9 @@ variable "app_session_secret" {
   default   = ""
 }
 
-# --- SP3-06/07: フロント生成(sign_proxy は API プロセス内 mount — /gen-proxy)。 ---
+# --- 未使用(デモビルダー廃止 ADR-0033 決定6)。RM スタックに既存値が残るため宣言だけ残す。 ---
+# seed-env がスタック変数から除去した後に、宣言も削除してよい。
+# 旧: SP3-06/07 フロント生成(sign_proxy は API プロセス内 mount — /gen-proxy)。
 # 既定 localhost = 同一プロセス mount の自己参照。SP3-08(生成 CI)は runtime が自 IP へ解決する。
 variable "generation_proxy_url" {
   type    = string

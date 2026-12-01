@@ -1,4 +1,7 @@
-# --- SP3-09: ORASEJAPAN 共有テナンシ鍵材料の Vault 化(施主指示 2026-07-09)。 ---
+# --- 未使用(デモビルダー廃止 ADR-0033 決定6)。prevent_destroy のため器だけ残す。 ---
+# API への配線(GEN_SHARED_SECRET_OCID)は撤去済み。Vault / Key / Secret の破棄は削除猶予期間が
+# あるため人間ゲート付き break-glass(prevent_destroy を外す)で別途行う。
+# 旧: SP3-09 ORASEJAPAN 共有テナンシ鍵材料の Vault 化(施主指示 2026-07-09)。
 # 鍵材料を RM sensitive 変数(SP3-07)から jetuse:dev の Vault シークレットへ移す。
 # 実値は tf に置かない — placeholder("{}")で作成し、ops/deploy-dev-app.sh seed-env が
 # ローカル ~/.oci の ORASEJAPAN プロファイルから読んで新版を投入する(ignore_changes)。
