@@ -147,6 +147,13 @@ vLLM は使わない。internal-dev のビルダー（specs/19）は廃止。マ
 3. カード: 使った製品ごとに「カタログの固定文 + 今回の役割（LLM が 1〜2 文）+ 実測の処理時間」。
 4. SSE: 既存イベント（`delta` / `tool_call` / `tool_result` / `citations` / `usage` / `notice` / `error`）は**変えない**。
    追加は `trace_step`（各ツールの開始・終了。画面で図が育つ）と `run_summary`（最後に 1 回・図の定義とカード）。
+5. AGC-02 の実装で決めたこと（2026-12-01）:
+   - トレースは `run_trace.RunTracer` が `stream_agent` の既存イベントを**横から観測して**作る（`stream_agent` は変えない）。
+   - 製品カタログとツール→製品の対応は `jetuse_core/products.py`。`GET /api/capabilities` の `products` キーで返す。
+     `inspect_file` は台帳を引くだけなので製品を持たない（図に製品ノードを足さない）。登録外のツール・MCP は「外部ツール」。
+   - 承認待ちで閉じたターンは `run_summary` を出さない（続きは次の要求のため）。ツールを使ったターンだけ `RUN_TRACES`（migration 501）に残す。
+   - カードの「今回の役割」は当面トレースから決定的に作る（「〇〇を N 回呼びました」）。LLM に 1〜2 文を書かせるのは後続で足す。
+   - 図は Mermaid（チャットの既存 Mermaid 描画を流用）。OCI 公式図形に寄せるかは実画面を見て決める（§8 のまま）。
 
 ## 6. 画面
 

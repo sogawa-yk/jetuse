@@ -3,6 +3,7 @@
 import { type RefObject } from 'react'
 import { Md } from '../../components/markdown'
 import { usePrefs } from '../../prefs'
+import { RunPanel } from './RunPanel'
 import { ToolPanel } from './ToolPanel'
 import type { Msg, ToolCall } from './types'
 
@@ -75,6 +76,7 @@ export function MessageList({
             </span>
             <div className="md max-w-[85%] rounded-rw rounded-tl-none border border-line bg-surface px-4 py-2.5 text-sm leading-relaxed">
               <Md>{m.content || '…'}</Md>
+              {m.run && <RunPanel run={m.run} />}
               {(!busy || i < msgs.length - 1) && m.content && (
                 <div className="mt-2 flex gap-3 text-xs text-ink-muted">
                   <button className="hover:text-action" onClick={() => onCopy(m.content)}>
