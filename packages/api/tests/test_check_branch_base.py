@@ -258,7 +258,7 @@ def test_verification_reorg_is_shared_not_neutral(tmp_path):
 def test_internal_only_passes(tmp_path):
     """内部固有パスだけなら通す。"""
     r = _repo(tmp_path)
-    _commit(r, "packages/web/src/pages/demobuilder/x.tsx")
+    _commit(r, "packages/api/jetuse_core/demo_x.py")
     res = _run(r, "internal-dev")
     assert res.returncode == 0
     assert "OK" in res.stdout
@@ -276,7 +276,7 @@ def test_internal_only_wins_over_neutral_prefix(tmp_path):
 def test_mixed_warns_but_passes(tmp_path):
     """混在は落とさない。分割を強制すると実務が回らないため。ただし共有部分は示す。"""
     r = _repo(tmp_path)
-    _commit(r, "packages/web/src/pages/demobuilder/x.tsx")
+    _commit(r, "packages/api/jetuse_core/demo_x.py")
     _commit(r, "docs/shared.md")
     res = _run(r, "internal-dev")
     assert res.returncode == 0

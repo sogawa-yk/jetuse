@@ -8,27 +8,22 @@ CRUD は usecases のルート流儀({"demos": [...]} / mine)と同語彙。DELE
 
 import asyncio
 import json
-import re
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, UploadFile
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 
-from jetuse_core import app_session, bundles, datasets, demo_cleanup, demo_lease, demos, nl2sql
 from jetuse_core import conversations as conv_repo
+from jetuse_core import datasets, demo_cleanup, demo_lease, demos, nl2sql
 from jetuse_core.auth import AuthContext, require_user
 from jetuse_core.models import MODELS
 from jetuse_core.owner_keys import owner_key_gate, user_owner_key
 
 from ..demo_context import (
-    APP_COOKIE,
     DemoContext,
-    require_app_delivery,
     require_app_or_user,
     require_app_owner,
     require_demo,
     require_demo_owner,
-    require_ready_demo,
 )
 from ..schemas import (
     ChatRequest,
@@ -43,9 +38,8 @@ from . import chat as chat_routes
 from . import dbchat as dbchat_routes
 from . import rag as rag_routes
 
-# ready ゲート(specs/19 §8.1)は各能力ルートが自前の ctx 依存(下記 AppCtx/AppOwnerCtx/DeliveryCtx)で
-# 課す。router 共通依存は置かない: Bearer 専用の require_ready_demo を共通に置くと Cookie 経路が
-# router 段で 401 になる/配信の一回性コードを受けられないため(§3.5)。全能力ルートは ctx 依存必須。
+# ready ゲート(specs/19 §8.1)は各能力ルートが自前の ctx 依存(下記 AppCtx/AppOwnerCtx)で課す。
+# 生成 SPA の配信と app-session はデモビルダー廃止(ADR-0033 決定6)で撤去した。
 router = APIRouter(prefix="/api/demos/{demo_id}")
 crud_router = APIRouter()  # collection ルート(/api/demos)を含むため prefix なし
 
@@ -53,10 +47,9 @@ crud_router = APIRouter()  # collection ルート(/api/demos)を含むため pre
 Ctx = Annotated[DemoContext, Depends(require_demo)]
 OwnerCtx = Annotated[DemoContext, Depends(require_demo_owner)]
 User = Annotated[AuthContext, Depends(require_user)]
-# 能力面(§3.5): 閲覧/実行 = Bearer OR Cookie、owner mutation = Bearer のみ(Cookie は 403)。
+# 能力面: 閲覧/実行 = AppCtx、owner mutation = AppOwnerCtx(いずれも Bearer)。
 AppCtx = Annotated[DemoContext, Depends(require_app_or_user)]
 AppOwnerCtx = Annotated[DemoContext, Depends(require_app_owner)]
-DeliveryCtx = Annotated[DemoContext, Depends(require_app_delivery)]
 
 MAX_CONFIG_BYTES = 1_048_576  # 直列化後 1MB(specs/18 §2.2 — 信頼境界の入力上限)
 _DBCHAT_MODELS = {m["key"] for m in nl2sql.SELECT_AI_MODELS}
@@ -339,98 +332,3 @@ async def demo_upload_rag_file(
 async def demo_delete_rag_file(file_id: str, ctx: AppOwnerCtx):
     return await rag_routes.delete_file_response(ctx.namespace, file_id,
                                                  demo_id=ctx.demo_id)
-
-
-# --- 生成SPA バンドルの配信(specs/19 §5.2) ---
-
-# 配信時 CSP(§4.3 S3(c) + ADR-0023 の form/base/object/frame 補強)。外部接続・送信をブラウザで遮断。
-_BUNDLE_CSP = (
-    "default-src 'self'; connect-src 'self'; img-src 'self' data:; "
-    "style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'; "
-    "object-src 'none'; frame-ancestors 'self'"
-)
-# Content-Type は拡張子の許可リスト(§5.2)。リスト外は application/octet-stream。
-_CONTENT_TYPES = {
-    "html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8",
-    "css": "text/css; charset=utf-8", "json": "application/json; charset=utf-8",
-    "svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg",
-    "jpeg": "image/jpeg", "webp": "image/webp", "woff2": "font/woff2",
-    "map": "application/json; charset=utf-8",
-}
-_UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-ReadyCtx = Annotated[DemoContext, Depends(require_ready_demo)]  # Bearer・ready(app-session 発行)
-
-
-@crud_router.post("/api/demos/{demo_id}/app-session")
-def create_app_session(ctx: ReadyCtx):
-    """一回性コード発行(§3.5 手順1)。認証済みの親(Bearer)だけが叩ける(crud_router = Cookie 非対応)。
-
-    親は返ったコードで `/app/?c=<code>` を開き、配信ルートが HttpOnly Cookie へ交換する。
-    生成 SPA(Cookie/コード面)からは呼べない = Cookie 自身での無限延長を封じる。
-    """
-    code = app_session.issue_code(ctx.demo_id, ctx.subject)
-    return {"code": code, "expires_in": app_session.CODE_TTL_S}
-
-
-def _safe_rel(path: str) -> str | None:
-    """配信相対パスの正規化(信頼境界・トラバーサル防止 — §5.2)。不正は None(→404)。
-
-    空・`/`終端・拡張子なしは index.html(SPA 単一エントリ)。`..`・絶対・バックスラッシュは None。
-    """
-    if "\\" in path or path.startswith("/"):
-        return None
-    segments = [s for s in path.split("/") if s and s != "."]
-    if any(s == ".." for s in segments):
-        return None
-    if not segments or "." not in segments[-1]:
-        return "index.html"
-    return "/".join(segments)
-
-
-@router.get("/app")
-@router.get("/app/{path:path}")
-def serve_app(request: Request, ctx: DeliveryCtx, path: str = ""):
-    """`GET /api/demos/{id}/app/{path}` = 生成 SPA バンドルの配信(§5.2)。
-
-    config.frontend.bundle(UUID)からサーバが prefix を導出(config 値でバケット横断させない)。
-    認証(§3.5): Bearer OR Cookie OR 一回性コード(?c=)。AUTH オフのプレビューは dev-user。
-    AUTH=true では親の Bearer で発行したコードを配信ルートが HttpOnly Cookie へ交換する
-    (auth_kind=='code' のとき Set-Cookie)。全経路の実トークン・ブラウザ E2E は SP3-05。
-    """
-    # 末尾スラッシュなしの /app は /app/ へ 308 リダイレクト。Vite base='./' の相対 ./assets/... が
-    # ブラウザ上で /app/assets/... に解決されるようにする(スラッシュ無しだと親へ落ちて 404)。
-    if path == "" and request.url.path.endswith("/app"):
-        target = request.url.path + "/"
-        if request.url.query:
-            target += "?" + request.url.query
-        return RedirectResponse(url=target, status_code=308)
-    # §3.5 手順2: 一回性コード来訪(?c=)は Cookie を張って ?c= 無しの同 URL へ 303。
-    # コードを URL/履歴/Referer に残さない(review-16 — 以降は Cookie で継続)。
-    if ctx.auth_kind == "code":
-        resp = RedirectResponse(url=request.url.path, status_code=303)  # 同 path・query(c)を落とす
-        resp.set_cookie(
-            APP_COOKIE, app_session.issue_session(ctx.demo_id, ctx.subject),
-            max_age=app_session.SESSION_TTL_S, httponly=True, secure=True,
-            samesite="strict", path=f"/api/demos/{ctx.demo_id}/",
-        )
-        return resp
-    demo = demos.get_demo(ctx.demo_id)
-    frontend = demo["config"].get("frontend") if demo else None
-    if not isinstance(frontend, dict) or not _UUID_RE.match(str(frontend.get("bundle", ""))):
-        raise HTTPException(status_code=404, detail="demo app not published")
-    rel = _safe_rel(path)
-    if rel is None:
-        raise HTTPException(status_code=404, detail="not found")
-    content = bundles.get_object(ctx.namespace, frontend["bundle"], rel)
-    if content is None:
-        raise HTTPException(status_code=404, detail="not found")
-    ext = rel.rsplit(".", 1)[-1].lower() if "." in rel else ""
-    return Response(
-        content=content,
-        media_type=_CONTENT_TYPES.get(ext, "application/octet-stream"),
-        headers={
-            "Content-Security-Policy": _BUNDLE_CSP,
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, max-age=3600",
-        },
-    )

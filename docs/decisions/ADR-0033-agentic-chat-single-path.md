@@ -61,7 +61,13 @@ ADR-0032 の決定1（視覚 LLM `gemini-2.5-pro`）をそのまま使う（2026
 ### 決定6: internal-dev のビルダー（specs/19・SP3）は廃止する
 
 需要が無いため（2026-12-01 施主決定）。能力カタログ（`capabilities.py`）は製品カタログとして引き継ぐ。
-コードの削除は AGC-08 で行う。
+アプリのコード（`builder_*`・`generation_runtime*`・`sign_proxy`・`app_session`・`bundles`・
+デモビルダー画面・生成デモ一覧・`spikes/sp3_03_scaffold`）は本 ADR と同じ PR で削除した（施主指示 2026-12-01）。
+SP1/SP2 の Demo エンティティ（`demos`・`demo_lease`・VPD など）は RAG・データセット・DB 照会が依存するため残す。
+削除前に公開済みの生成バンドルは、デモ削除時の後始末で引き続き回収する。
+生成 CI の infra（`dev-app/gen.tf`・`infra/images/gen-ci/`・`deploy-dev.yml` の gen-images 段・Vault 連携）は
+apply でリソースを消すことになるため、人間承認のうえ別 PR で撤去する。
+`builder_sessions` 表（migration 025〜027）は `schema_migrations` との整合のため残す。
 
 ### 決定7: Internal 固有として `internal-dev` 起点で進める
 

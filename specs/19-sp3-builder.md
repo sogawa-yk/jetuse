@@ -1,6 +1,7 @@
 # specs/19: SP3 — ビルダー詳細仕様（ヒアリング → デモ設計 → フロント生成 → データ生成 → Demo 産出）
 
-> 状態: ドラフト（人間レビュー待ち — SP3-00 の人間ゲート。承認までは SP3-01 以降を起動しない）。
+> 状態: **廃止**（2026-12-01 施主決定・需要なし。[ADR-0033](../docs/decisions/ADR-0033-agentic-chat-single-path.md) 決定6）。アプリのコードは削除済み。生成 CI の infra（`infra/terraform/environments/dev-app/gen.tf`・`infra/images/gen-ci/`）は配備を伴うため別途撤去する。以下は経緯の記録として残す。
+> 旧状態: ドラフト（人間レビュー待ち — SP3-00 の人間ゲート。承認までは SP3-01 以降を起動しない）。
 > 日付: 2026-07-07。
 > 上位: specs/17-demo-platform-redesign.md §1・§3〜§6・§7 / ADR-0015・ADR-0016。
 > 前提実装: SP1（能力カタログ `GET /api/capabilities`・`DemoContext` seam・デモスコープ chat/rag 縦切り）、

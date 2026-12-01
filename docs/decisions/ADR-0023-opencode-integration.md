@@ -1,6 +1,7 @@
 # ADR-0023: OpenCode 統合方式（フロント生成ランタイム・LLM 認証経路・egress・実行体・上限）
 
-- Status: **Accepted（人間承認済み 2026-07-08 — adr_approval クリア。実装フェーズへ）**
+- Status: **Superseded by [ADR-0033](ADR-0033-agentic-chat-single-path.md)（2026-12-01 デモビルダー廃止。アプリのコードは削除済み）**
+- 旧 Status: Accepted（人間承認済み 2026-07-08 — adr_approval クリア。実装フェーズへ）
 - Date: 2026-07-08
 
 ## 人間決定記録（2026-07-08・施主承認）

@@ -111,7 +111,6 @@ export default function Home() {
     { to: '/chat', image: featureChat, title: t('nav.chat'), desc: t('home.chat.desc') },
     { to: '/rag', image: featureRag, title: t('nav.rag'), desc: t('home.rag.desc') },
     { to: '/dbchat', image: featureDb, title: t('nav.dbchat'), desc: t('home.db.desc') },
-    { to: '/demos', icon: '🖼️', tone: 'green', title: t('nav.demos'), desc: t('home.demos.desc') },
   ]
   const shownFeatures = reorder ? [] : features.filter((f) => matchQ(f.title, f.desc))
 

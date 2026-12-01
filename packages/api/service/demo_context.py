@@ -3,23 +3,21 @@
 所有権検証は信頼境界 — fail-closed。存在しない demo と他人の private demo は
 同じ 404 を返す(存在秘匿のため 403 にしない)。
 
-AUTH_REQUIRED=true の生成 SPA 配信/能力呼び出しは Bearer を送れないため、app-session Cookie
-(ADR-0023 §3.5)を **Bearer と OR で受ける**複合依存を別に持つ。既存の Bearer 専用依存
-(require_demo/require_ready_demo/require_demo_owner)は無変更 = crud メタ面の後方互換。
+生成 SPA 向けの app-session Cookie / 一回性コード(ADR-0023 §3.5)はデモビルダー廃止
+(ADR-0033 決定6)で撤去した。能力ルートの依存も Bearer(AUTH オフ時は dev-user)だけを受ける。
 """
 
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from jetuse_core import app_session, demos
+from jetuse_core import demos
 from jetuse_core.auth import AuthContext, require_user, verify_token
 from jetuse_core.settings import Settings, get_settings
 
 _bearer = HTTPBearer(auto_error=False)
-APP_COOKIE = "app_session"  # Path=/api/demos/{id}/ で束縛(§3.5)
 
 
 @dataclass
@@ -79,36 +77,21 @@ def require_demo_owner(
     return ctx
 
 
-# --- app-session(ADR-0023 §3.5): Bearer と Cookie を OR で受ける複合依存 ---
+# --- 能力ルートの依存(Bearer のみ。app-session は ADR-0033 決定6 で撤去) ---
 
 
 def _auth_subject(
-    demo_id: str, request: Request,
     creds: HTTPAuthorizationCredentials | None, settings: Settings,
-    *, allow_code: bool,
 ) -> tuple[str, str]:
-    """(subject, auth_kind) を返す。Bearer 優先(あれば従来経路と完全同一)、
-    無ければ app-session Cookie、配信のみ一回性コード(?c=)。いずれも無ければ 401(fail-closed)。"""
-    # Bearer 提示時(または AUTH オフの dev-user)は require_user 本体をそのまま通す = 後方互換。
-    if creds is not None or not settings.auth_required:
-        return verify_token(creds.credentials if creds else None, settings).subject, "bearer"
-    # AUTH=true かつ Bearer 不在: Cookie セッション → 一回性コード(配信のみ)の順に試す。
-    tok = request.cookies.get(APP_COOKIE)
-    if tok and (sub := app_session.verify_session(tok, demo_id)):
-        return sub, "cookie"
-    if allow_code and (code := request.query_params.get("c", "")) \
-            and (sub := app_session.verify_code(code, demo_id)):
-        return sub, "code"
-    raise HTTPException(status_code=401, detail="authentication required",
-                        headers={"WWW-Authenticate": "Bearer"})
+    """(subject, auth_kind)。Bearer のみ(AUTH オフは dev-user)。無ければ 401(fail-closed)。"""
+    return verify_token(creds.credentials if creds else None, settings).subject, "bearer"
 
 
 def _app_ctx(
-    demo_id: str, request: Request,
+    demo_id: str,
     creds: HTTPAuthorizationCredentials | None, settings: Settings,
-    *, allow_code: bool,
 ) -> DemoContext:
-    subject, kind = _auth_subject(demo_id, request, creds, settings, allow_code=allow_code)
+    subject, kind = _auth_subject(creds, settings)
     ctx = _resolve(demo_id, subject, kind)
     if ctx.status != "ready":  # 能力/配信は ready のみ(require_ready_demo と同一規則)
         raise HTTPException(status_code=404, detail="demo not found")
@@ -116,21 +99,12 @@ def _app_ctx(
 
 
 def require_app_or_user(
-    demo_id: str, request: Request,
+    demo_id: str,
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> DemoContext:
-    """能力ルート(chat/rag/dbchat・閲覧/実行)の認可: Bearer OR Cookie。ready を毎要求再検査。"""
-    return _app_ctx(demo_id, request, creds, settings, allow_code=False)
-
-
-def require_app_delivery(
-    demo_id: str, request: Request,
-    creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> DemoContext:
-    """/app/ 配信の認可: Bearer OR Cookie OR 一回性コード(?c=)。コード時は route が Cookie 発行。"""
-    return _app_ctx(demo_id, request, creds, settings, allow_code=True)
+    """能力ルート(chat/rag/dbchat・閲覧/実行)の認可: Bearer。ready を毎要求再検査。"""
+    return _app_ctx(demo_id, creds, settings)
 
 
 def require_app_owner(

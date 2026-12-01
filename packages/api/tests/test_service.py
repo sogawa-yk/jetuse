@@ -34,16 +34,6 @@ def test_api_health():
     }
 
 
-def test_gen_proxy_mounted_with_allowlist():
-    # sign_proxy は API プロセス内 mount(SP3-07 配備像)。未知モデル 403 = allowlist が生きている証拠
-    res = client.post(
-        "/gen-proxy/v1/chat/completions",
-        content=b'{"model": "not-allowed"}',
-        headers={"content-type": "application/json"})
-    assert res.status_code == 403
-    assert res.json()["error"] == "model_not_allowed"
-
-
 def test_sse_ping_streams_events_with_keepalive():
     res = client.get("/api/chat/ping", params={"events": 3, "delay": 0})
     assert res.status_code == 200
