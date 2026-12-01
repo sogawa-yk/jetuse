@@ -8,10 +8,8 @@ tests が `service.main.<module>` を monkeypatch する(routes 側と同一モ�
 オブジェクトを参照させる)ため import を維持する。
 """
 
-import asyncio
 import logging
 import time
-from contextlib import asynccontextmanager
 
 import oracledb
 from fastapi import FastAPI, Request
@@ -72,7 +70,6 @@ from jetuse_core.settings import get_settings
 from .routes import (
     admin,
     agents,
-    builder,
     capabilities,
     chat,
     conversations,
@@ -89,34 +86,10 @@ from .routes import rag as rag_routes
 logger = logging.getLogger("jetuse.service")
 
 
-@asynccontextmanager
-async def _lifespan(app: FastAPI):
-    """SP3-08(ADR-0023 §4): oci-ci runtime では reconcile を起動時 + 定期(5 分)で回す。
-
-    API 再起動でウォッチが消えた provisioning・孤児 jetuse-builder-* CI・残置ジョブ
-    オブジェクトを回収する。reconcile 自体は各段 best-effort(例外を伝播させない)。
-    """
-    task = None
-    if get_settings().generation_runtime == "oci-ci":
-        from jetuse_core import generation_runtime_ci
-
-        async def _loop() -> None:
-            while True:
-                await asyncio.to_thread(generation_runtime_ci.reconcile)
-                await asyncio.sleep(300)
-
-        task = asyncio.create_task(_loop())
-    try:
-        yield
-    finally:
-        if task:
-            task.cancel()
-
-
 def create_app() -> FastAPI:
     settings = get_settings()
     configure(settings.log_level)
-    app = FastAPI(title="JetUse OCI API", version="0.1.0", lifespan=_lifespan)
+    app = FastAPI(title="JetUse OCI API", version="0.1.0")
 
     @app.middleware("http")
     async def access_log(request: Request, call_next):
@@ -196,13 +169,7 @@ def create_app() -> FastAPI:
     app.include_router(demos.router)
     app.include_router(video.router)
     app.include_router(demos.crud_router)  # Demo CRUD(SP2-01 / specs/18 §2)
-    app.include_router(builder.router)  # ビルダー・ヒアリング(SP3-01 / specs/19 §2)
 
-    # 生成用署名プロキシ(SP3-07 配備像: API プロセス内 mount)。gateway は /api/* と SPA しか
-    # ルートしないため公開されない。VCN 内(SP3-08 の生成 CI)からは :8000/gen-proxy/v1 で到達。
-    from jetuse_core import sign_proxy
-
-    app.mount("/gen-proxy", sign_proxy.app)
     app.include_router(health.router)
 
     return app

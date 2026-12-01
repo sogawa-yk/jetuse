@@ -16,7 +16,6 @@ from collections.abc import Callable
 from openai import NotFoundError
 
 from . import (
-    bundles,
     conversations,
     datasets,
     demo_lease,
@@ -267,6 +266,7 @@ def _cleanup_rag(ns: str) -> None:
     _stage("rag-originals", step_originals)
 
     # 3g: 生成 SPA バンドル prefix `demo-bundles/<sha1(ns)>/` の全列挙削除(specs/19 §5.4)。
+    # デモビルダーは廃止した(ADR-0033 決定6)が、廃止前に公開済みのバンドルを回収するため残す。
     # 公開・staging・失敗分を一括回収。bundle は rag と同一バケット(§5.1)ゆえ objectstorage 台帳の
     # locator を使う(無ければ既定バケット)。versioning=Disabled を確認(3f と同契約)。
     def step_bundles() -> None:
@@ -280,7 +280,7 @@ def _cleanup_rag(ns: str) -> None:
                 raise RuntimeError(
                     f"bucket versioning is {versioning} (must be Disabled) — human action"
                 )
-            rag.delete_objects(bundles.list_demo_objects(ns, loc), loc)
+            rag.delete_objects(_list_bundle_objects(ns, loc), loc)
 
     _stage("bundle-prefix", step_bundles)
 
@@ -293,3 +293,28 @@ def _cleanup_rag(ns: str) -> None:
         demo_targets.delete_targets(ns)
 
     _stage("rag-rows", step_rows)
+
+
+def _list_bundle_objects(namespace: str, locator: dict | None) -> list[str]:
+    """廃止したデモビルダーの残置バンドル `demo-bundles/<sha1(ns)>/` を全列挙する。
+
+    旧 bundles.list_demo_objects から移設(ADR-0033 決定6)。
+    """
+    from .settings import get_settings
+
+    bucket = (locator or {}).get("bucket") or get_settings().rag_bucket
+    if not bucket:
+        return []
+    client = rag._os_client((locator or {}).get("region"))
+    os_ns = (locator or {}).get("os_namespace") or rag._resolve_os_namespace(client)
+    names: list[str] = []
+    start = None
+    while True:
+        kw = {"prefix": f"demo-bundles/{owner_hash(namespace)}/", "fields": "name"}
+        if start:
+            kw["start"] = start
+        resp = client.list_objects(os_ns, bucket, **kw)
+        names.extend(o.name for o in resp.data.objects)
+        start = resp.data.next_start_with
+        if not start:
+            return names

@@ -110,7 +110,7 @@ def world(monkeypatch):
     monkeypatch.setattr(demo_cleanup.rag, "delete_objects",
                         lambda names, loc=None: w.deleted["objects"].extend(names))
     # 3g: 生成 SPA バンドル prefix の列挙(bundles は rag と同一バケット・delete は rag 側)
-    monkeypatch.setattr(demo_cleanup.bundles, "list_demo_objects",
+    monkeypatch.setattr(demo_cleanup, "_list_bundle_objects",
                         lambda ns, loc=None: list(w.bundle_objects))
 
     # --- ledger ---

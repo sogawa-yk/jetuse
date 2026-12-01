@@ -50,7 +50,6 @@ specs/         # 機能仕様（フェーズごと）
 packages/web/  # React SPA（Vite/Tailwind・build→Object Storage）
 packages/api/  # FastAPI(service/) + Functions(fn/) + 共有ロジック(jetuse_core/・認証は jetuse_core/oci_auth.py)
 packages/*     # jetuse_shared(セキュリティlib) / registry(登録簿) / agent-containers / hosted-agent-sample
-spikes/sp3_03_scaffold/  # 生成デモの実行時スキャフォールド（dev のみ。後続で本来の場所へ移設予定）
 infra/terraform/  # Terraform（modules/ + environments/{dev=共有基盤, app=開発者ごと}）
 infra/orm/     # ワンクリック Resource Manager スタック（IAM+アプリ）
 ops/           # 運用スクリプト（dev-env-up/down・deploy・sync-public-to-internal・check-branch-base 等。破壊系は明示フラグ必須）
