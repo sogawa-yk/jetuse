@@ -306,8 +306,20 @@ def test_chat_attachments_wire_tools_and_note(files_on, monkeypatch):
                      {"role": "user", "content": "要約して"}],
     })
     assert res.status_code == 200
-    assert seen["extra"] == [aft.INSPECT_FILE, aft.TRANSCRIBE_AUDIO]
+    assert seen["extra"][:2] == [aft.INSPECT_FILE, aft.TRANSCRIBE_AUDIO]
     msgs = seen["messages"]
     # 一覧は最後の user 発話の直前に差し込まれ、最後は利用者の指示のまま
     assert msgs[-1] == {"role": "user", "content": "要約して"}
     assert msgs[-2]["role"] == "system" and FID in msgs[-2]["content"]
+
+
+def test_download_content_is_attachment(files_on, monkeypatch):
+    monkeypatch.setattr(agent_files, "get_file",
+                        lambda o, f: _rec(filename="議事録.txt", media_type="text/plain"))
+    monkeypatch.setattr(agent_files, "read_bytes", lambda r: "本文".encode())
+    res = client.get(f"/api/files/{FID}/content")
+    assert res.status_code == 200 and res.content == "本文".encode()
+    assert res.headers["content-disposition"].startswith("attachment;")
+    assert "UTF-8''%E8%AD%B0" in res.headers["content-disposition"]
+    monkeypatch.setattr(agent_files, "get_file", lambda o, f: None)
+    assert client.get(f"/api/files/{FID}/content").status_code == 404

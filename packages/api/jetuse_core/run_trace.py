@@ -79,6 +79,21 @@ def _output_status(preview: str) -> str:
     return "ok"
 
 
+def _reported_products(preview: str) -> list[str]:
+    """ツール出力の `product_ids`(カタログにあるものだけ)。無ければ空。"""
+    try:
+        data = json.loads(preview)
+    except (TypeError, ValueError):
+        m = re.search(r'"product_ids":\s*\[([^\]]*)\]', preview or "")
+        if not m:
+            return []
+        data = {"product_ids": re.findall(r'"([a-z_]+)"', m.group(1))}
+    ids = data.get("product_ids") if isinstance(data, dict) else None
+    if not isinstance(ids, list):
+        return []
+    return [p for p in ids if isinstance(p, str) and p in products.PRODUCTS]
+
+
 class RunTracer:
     """1 ターン分のトレース。`wrap()` に上流のイベント列を通す。"""
 
@@ -135,6 +150,10 @@ class RunTracer:
         st.duration_ms = round((_now() - st.started) * 1000)
         st.output_file_ids = [f for f in _file_ids_in(preview) if f not in st.input_file_ids]
         st.status = _output_status(preview)
+        reported = _reported_products(preview)
+        if reported:
+            # ツールが「実際に使った製品」を返したら、それを優先する(翻訳の LLM 切り替えなど)
+            st.product_ids = reported
         st.summary = preview[:SUMMARY_CHARS]
         return st
 

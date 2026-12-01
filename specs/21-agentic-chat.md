@@ -83,6 +83,10 @@ vLLM は使わない。internal-dev のビルダー（specs/19）は廃止。マ
   （例: 大阪では TTS が使えない — CLAUDE.md 確定事実）。
 - いずれも破壊的操作を持たないので、既定は `requires_approval=False`。
 - 既存の `http_tools` / `mcp_servers` は拡張口としてそのまま残す。
+- AGC-05 の一部（2026-12-01）: `extract_document`（Document Understanding。`engine=vlm` で視覚 LLM）・`describe_image`（視覚 LLM）・
+  `translate_text`（OCI Language。使えない配備では LLM に切り替える）を足した。ツールは結果の `product_ids` で**実際に使った製品**を返し、
+  構成図はそれを優先する（切り替えた翻訳の図に OCI Language を載せない）。全文は中間ファイル（origin=tool）に残し、
+  `GET /api/files/{id}/content` で利用者が持ち帰れる。`analyze_video` は大きい動画の直アップロードと合わせて後続で足す。
 
 ### 2.1 非同期ツールの待ち方
 

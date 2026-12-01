@@ -16,6 +16,8 @@ SPEECH = "speech"
 OBJECT_STORAGE = "object_storage"
 AUTONOMOUS_DB = "autonomous_db"
 SELECT_AI = "select_ai"
+DOCUMENT_UNDERSTANDING = "document_understanding"
+LANGUAGE = "language"
 CODE_INTERPRETER = "genai_code_interpreter"
 VECTOR_STORE = "genai_vector_store"
 WEB = "web"
@@ -97,6 +99,33 @@ PRODUCTS: dict[str, dict[str, Any]] = {
         "demo_limits": "作った SQL は SELECT だけを読取専用ユーザーで実行する",
         "regions_available": ["ap-osaka-1"],
     },
+    DOCUMENT_UNDERSTANDING: {
+        "id": DOCUMENT_UNDERSTANDING,
+        "label": "OCI Document Understanding",
+        "oci": True,
+        "icon": "document",
+        "one_liner": "PDF や画像から文字・表・キーと値を読み取る。",
+        "strengths": [
+            "学習済みモデルで OCR と表抽出ができ、モデルの用意が要らない",
+            "日本語の文字を読める(日本語の表は視覚 LLM のほうが崩れにくい — 実機比較)",
+        ],
+        "doc_url": "https://docs.oracle.com/en-us/iaas/Content/document-understanding/using/home.htm",
+        "demo_limits": (
+            "1 回の同期呼び出しは 5 ページまで。超える PDF は分割して並列に読む(100 ページまで)"
+        ),
+        "regions_available": ["ap-osaka-1"],
+    },
+    LANGUAGE: {
+        "id": LANGUAGE,
+        "label": "OCI Language",
+        "oci": True,
+        "icon": "translate",
+        "one_liner": "文章を翻訳する。",
+        "strengths": ["学習済みの翻訳モデルを API で呼ぶだけで使える"],
+        "doc_url": "https://docs.oracle.com/en-us/iaas/language/using/home.htm",
+        "demo_limits": "1 回 4000 文字まで。使えない配備では LLM 翻訳に切り替え、図にもそう出す",
+        "regions_available": [],
+    },
     CODE_INTERPRETER: {
         "id": CODE_INTERPRETER,
         "label": "OCI Generative AI Code Interpreter",
@@ -156,6 +185,9 @@ TOOL_PRODUCTS: dict[str, list[str]] = {
     "web_search": [WEB],
     "web_fetch": [WEB],
     "get_current_time": [],
+    "extract_document": [DOCUMENT_UNDERSTANDING],
+    "describe_image": [GENAI],
+    "translate_text": [LANGUAGE],
 }
 
 
