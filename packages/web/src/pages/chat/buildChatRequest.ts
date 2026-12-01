@@ -47,12 +47,31 @@ export type ChatRequestBody = {
   enabled_tools: string[] | null
   mcp_server_ids: string[] | null
   images: string[] | null
+  attachments: string[] | null
   sdk_state: string | null
   sdk_approvals: Record<string, boolean> | null
 }
 
+/** 会話中に添付した file_id(重複なし・古い順)。エージェントはステートレスなので、
+ *  前のターンの添付も毎回送り直す(AGC-01・specs/21 §1)。 */
+export function historyAttachmentIds(history: Msg[]): string[] {
+  const ids: string[] = []
+  for (const m of history) {
+    for (const a of m.attachments ?? []) {
+      if (!ids.includes(a.file_id)) ids.push(a.file_id)
+    }
+  }
+  return ids
+}
+
 export function buildChatRequest(p: BuildChatRequestParams): ChatRequestBody {
   const trimmedSystem = p.systemPrompt.trim()
+  // 添付はエージェントループ専用。保存済みエージェントや非 Responses 系では送らない
+  const attachmentIds = !p.agentDefId && p.isReasoning ? historyAttachmentIds(p.history) : []
+  const agent =
+    !p.agentDefId &&
+    p.isReasoning &&
+    (p.selectedTools.length > 0 || p.selectedMcp.length > 0 || attachmentIds.length > 0)
   return {
     model: p.model,
     // システムプロンプトは送信時のみ先頭に付与(画面/ADBの履歴には含めない)
@@ -66,13 +85,14 @@ export function buildChatRequest(p: BuildChatRequestParams): ChatRequestBody {
     reasoning_effort: p.isReasoning && p.effort ? p.effort : null,
     conversation_id: p.conversationId,
     persist_user: p.persistUser,
-    agent: !p.agentDefId && (p.selectedTools.length > 0 || p.selectedMcp.length > 0) && p.isReasoning,
+    agent,
     agent_id: p.agentDefId,
     auto_tools: p.autoTools,
     tool_results: p.toolResults,
     enabled_tools: p.selectedTools.length > 0 ? p.selectedTools : null,
     mcp_server_ids: p.selectedMcp.length > 0 ? p.selectedMcp : null,
     images: p.sendImages && p.sendImages.length > 0 ? p.sendImages : null,
+    attachments: attachmentIds.length > 0 ? attachmentIds : null,
     sdk_state: p.sdkResume?.state ?? null,
     sdk_approvals: p.sdkResume?.approvals ?? null,
   }

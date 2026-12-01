@@ -127,3 +127,35 @@ describe('buildChatRequest', () => {
     expect(resume.sdk_approvals).toEqual({ call1: true })
   })
 })
+
+describe('buildChatRequest attachments (AGC-01)', () => {
+  const a1 = { file_id: 'f1', filename: 'a.mp3', media_type: 'audio/mpeg', bytes: 1 }
+  const a2 = { file_id: 'f2', filename: 'b.csv', media_type: 'text/csv', bytes: 1 }
+  const withFiles: Msg[] = [
+    { role: 'user', content: '要約して', attachments: [a1] },
+    { role: 'assistant', content: 'はい' },
+    { role: 'user', content: 'これも', attachments: [a2, a1] },
+  ]
+
+  it('resends every attachment in the conversation and turns agent mode on', () => {
+    const body = buildChatRequest(params({ history: withFiles, isReasoning: true }))
+    expect(body.attachments).toEqual(['f1', 'f2'])
+    expect(body.agent).toBe(true)
+    // 添付の中身やメタはメッセージ本文に混ぜない
+    expect(body.messages[0]).toEqual({ role: 'user', content: '要約して' })
+  })
+
+  it('drops attachments for non-responses models and saved agents', () => {
+    expect(buildChatRequest(params({ history: withFiles })).attachments).toBeNull()
+    expect(buildChatRequest(params({ history: withFiles })).agent).toBe(false)
+    const saved = buildChatRequest(params({ history: withFiles, isReasoning: true, agentDefId: 'ag' }))
+    expect(saved.attachments).toBeNull()
+    expect(saved.agent).toBe(false)
+  })
+
+  it('sends null when nothing is attached', () => {
+    const body = buildChatRequest(params({ isReasoning: true }))
+    expect(body.attachments).toBeNull()
+    expect(body.agent).toBe(false)
+  })
+})

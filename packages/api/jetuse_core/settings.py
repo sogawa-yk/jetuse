@@ -116,6 +116,14 @@ class Settings(BaseSettings):
 
     # 議事録(VOICE-01): 音声と文字起こし結果のバケット(空なら機能無効=503)
     speech_bucket: str = ""
+    # AGC-01(specs/21 §1): チャット添付の置き場。空なら speech_bucket の `agent-files/` 配下。
+    # 文字起こしは同じバケットの実体を Speech に読ませるので、既定で同居させる
+    agent_files_bucket: str = ""
+    # 添付の保持日数(実データを入れる利用者がいる前提で短め。チャットにも明示する)
+    agent_files_retention_days: int = 7
+    # transcribe_audio がジョブ完了を待つ上限秒。API Gateway の readTimeout(300 秒)より
+    # 短くし、超えたら job_id を返して次の呼び出しで続きを取る(本格対策は AGC-06)
+    agent_transcribe_wait_seconds: int = 200
     # 映像(VID-01): 映像本体とサムネイルのバケット(空なら機能無効=503)。
     # RAG/議事録と同居させない —— 保存期間・容量・権利の扱いが別物で、
     # バケット単位のライフサイクル規則や PAR を映像だけに掛けられなくなる

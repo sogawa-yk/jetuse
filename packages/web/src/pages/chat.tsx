@@ -11,7 +11,7 @@ import { Composer } from './chat/Composer'
 import { MessageList } from './chat/MessageList'
 import { useChatStream } from './chat/useChatStream'
 import { useConversations } from './chat/useConversations'
-import type { AgentDef, ModelInfo, Preset } from './chat/types'
+import type { AgentDef, Attachment, ModelInfo, Preset } from './chat/types'
 
 export default function Chat() {
   const { t } = usePrefs()
@@ -32,6 +32,9 @@ export default function Chat() {
     return handoff ?? ''
   })
   const [images, setImages] = useState<string[]>([]) // 添付画像(MM-01、data URI)
+  // ファイル添付(AGC-01): 送信前の添付。送信時にその user 発話へ載せる
+  const [files, setFiles] = useState<Attachment[]>([])
+  const [uploading, setUploading] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   // エージェントモード(AGT-01/01b): 🛠パネルでツールをチェック選択
   const [showTools, setShowTools] = useState(false)
@@ -247,6 +250,37 @@ export default function Chat() {
     setImages((cur) => [...cur, ...added].slice(0, maxImages))
   }
 
+  // ファイル添付(AGC-01): 選んだ時点で /api/files へ上げ、file_id だけを持つ
+  const addFiles = async (picked: FileList | null) => {
+    if (!picked || picked.length === 0) return
+    setUploading(true)
+    try {
+      for (const file of Array.from(picked)) {
+        const form = new FormData()
+        form.append('file', file)
+        const res = await fetch('/api/files', {
+          method: 'POST',
+          headers: authHeaders(user),
+          body: form,
+        })
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}))
+          setNotice(`${t('chat.attachFileFailed')}: ${file.name} (${body.detail ?? res.status})`)
+          continue
+        }
+        const d = await res.json()
+        setFiles((cur) => [
+          ...cur,
+          { file_id: d.file_id, filename: d.filename, media_type: d.media_type, bytes: d.bytes },
+        ])
+      }
+    } catch {
+      setNotice(t('chat.attachFileFailed'))
+    } finally {
+      setUploading(false)
+    }
+  }
+
   const newChat = () => {
     convo.newChat()
   }
@@ -279,10 +313,12 @@ export default function Chat() {
 
   const send = async () => {
     const text = input.trim()
-    if (!text || busy) return
+    if (!text || busy || uploading) return
     const sendImages = isVision && images.length > 0 ? images : null
+    const sendFiles = files.length > 0 ? files : undefined
     setInput('')
     setImages([])
+    setFiles([])
     chat.resetTurn() // 新しいターン: ツール結果の累積をリセット
     let cid = currentId
     if (!cid) {
@@ -292,7 +328,10 @@ export default function Chat() {
       setNotice(cid ? null : t('chat.dbDown'))
     }
     void chat.stream(
-      [...msgs, { role: 'user', content: text, images: sendImages ?? undefined }],
+      [
+        ...msgs,
+        { role: 'user', content: text, images: sendImages ?? undefined, attachments: sendFiles },
+      ],
       cid,
       true,
       null,
@@ -448,7 +487,12 @@ export default function Chat() {
             images={images}
             setImages={setImages}
             isVision={isVision}
-            addImages={(files) => void addImages(files)}
+            addImages={(picked) => void addImages(picked)}
+            files={files}
+            setFiles={setFiles}
+            canAttachFiles={!agentDef && isReasoning}
+            uploading={uploading}
+            addFiles={(picked) => void addFiles(picked)}
             model={model}
             setModel={setModel}
             models={models}

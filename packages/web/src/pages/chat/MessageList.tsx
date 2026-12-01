@@ -56,6 +56,15 @@ export function MessageList({
                   ))}
                 </div>
               )}
+              {m.attachments && m.attachments.length > 0 && (
+                <div className="mb-2 flex flex-wrap gap-1.5 text-xs">
+                  {m.attachments.map((a) => (
+                    <span key={a.file_id} className="rounded-rw bg-band-chip px-2 py-0.5 text-white">
+                      📎 {a.filename}
+                    </span>
+                  ))}
+                </div>
+              )}
               <span className="whitespace-pre-wrap">{m.content}</span>
             </div>
           </div>
