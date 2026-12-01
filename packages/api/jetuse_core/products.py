@@ -15,6 +15,7 @@ GENAI = "genai"
 SPEECH = "speech"
 OBJECT_STORAGE = "object_storage"
 AUTONOMOUS_DB = "autonomous_db"
+SELECT_AI = "select_ai"
 CODE_INTERPRETER = "genai_code_interpreter"
 VECTOR_STORE = "genai_vector_store"
 WEB = "web"
@@ -73,9 +74,27 @@ PRODUCTS: dict[str, dict[str, Any]] = {
         "one_liner": "業務データを置いたまま、自然言語の質問を SQL にして答える。",
         "strengths": [
             "データを DB の外へ出さずに AI の回答に使える",
+            "CSV・Excel をその場で表にし、すぐ質問の対象にできる",
+            "VPD(行レベルのアクセス制御)で、利用者ごとに見える行を DB 側で絞る",
         ],
         "doc_url": "https://docs.oracle.com/en-us/iaas/autonomous-database-serverless/doc/autonomous-intro-adb.html",
         "demo_limits": "読み取り専用ユーザーで SELECT だけを実行する",
+        "regions_available": ["ap-osaka-1"],
+    },
+    SELECT_AI: {
+        "id": SELECT_AI,
+        "label": "Select AI",
+        "oci": True,
+        "icon": "database",
+        "one_liner": (
+            "Autonomous Database の機能。自然言語の質問から、表の定義をもとに SQL を作る。"
+        ),
+        "strengths": [
+            "DB の中で LLM を呼び出して SQL を作る(表の定義をアプリで LLM に渡さなくてよい)",
+            "OCI Generative AI のモデルをリソースプリンシパルで呼べる",
+        ],
+        "doc_url": "https://docs.oracle.com/en-us/iaas/autonomous-database-serverless/doc/sql-generation-ai-autonomous.html",
+        "demo_limits": "作った SQL は SELECT だけを読取専用ユーザーで実行する",
         "regions_available": ["ap-osaka-1"],
     },
     CODE_INTERPRETER: {
@@ -130,6 +149,8 @@ TOOL_PRODUCTS: dict[str, list[str]] = {
     "inspect_file": [],
     "transcribe_audio": [SPEECH],
     "query_database": [AUTONOMOUS_DB],
+    "load_table": [AUTONOMOUS_DB],
+    "ask_database": [SELECT_AI, AUTONOMOUS_DB],
     "code_interpreter": [CODE_INTERPRETER],
     "rag_search": [VECTOR_STORE],
     "web_search": [WEB],

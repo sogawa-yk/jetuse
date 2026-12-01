@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from jetuse_core import (
+    agent_db_tools,
     agent_file_tools,
     agent_files,
     audit,
@@ -370,6 +371,11 @@ async def stream_chat_response(  # noqa: ANN202
         if len(attachment_files) != len(dict.fromkeys(req.attachments)):
             raise HTTPException(status_code=404, detail="attachment not found")
         file_tool_defs = agent_file_tools.file_tools(user.subject)
+    if req.agent and not req.agent_id:
+        # DB 系ツール(AGC-03): 添付があれば取り込み(load_table)も、常に照会(ask_database)を載せる
+        file_tool_defs = file_tool_defs + agent_db_tools.db_tools(
+            user.subject, with_files=bool(attachment_files)
+        )
 
     # エージェント定義の適用(AGT-03)
     agent_def: dict | None = None
