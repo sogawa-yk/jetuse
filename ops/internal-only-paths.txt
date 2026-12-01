@@ -27,6 +27,11 @@ docs/comparison/frontend-generation-runtime.md
 docs/decisions/ADR-0022-layer2-sql-gate-function-surface.md
 docs/decisions/ADR-0023-opencode-integration.md
 
+# --- チャット一本の汎用エージェント（AGC・ADR-0033。2026-12-01 施主決定で Internal 固有）---
+specs/21-agentic-chat.md
+docs/decisions/ADR-0033-agentic-chat-single-path.md
+tasks/AGC-
+
 # --- Internal 固有の検証レポート・チケット ---
 # NOTE: docs/verification/ 全体を「証跡だから中立」として除外してはならない。
 # 2026-07 の乖離（verification/ の4サブディレクトリ整理が Public に届かなかった）は
