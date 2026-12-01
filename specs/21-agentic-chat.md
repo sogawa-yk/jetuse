@@ -109,6 +109,19 @@ vLLM は使わない。internal-dev のビルダー（specs/19）は廃止。マ
 
 ④はツールではなく「利用者を切り替えて同じ質問をする」デモ操作として用意する。
 
+AGC-03 の実装で決めたこと（2026-12-01）:
+
+- `load_table` は既存のデータセット投入（`datasets.create_dataset`）だけを通す。表の作成・VPD・読取専用ユーザーへの GRANT・
+  Select AI プロファイルの再構築は検証済みの経路のまま。Excel はシートごとに 1 表（見出し行とデータ行のあるシートだけ）。
+- **SQL スクリプトは DB で実行しない。** `jetuse_core/sql_script.py` が CREATE TABLE と INSERT（リテラルの VALUES だけ）を字句で読み、
+  列名・型・行に直してから CSV と同じ経路で投入する。それ以外の文・式・関数呼び出しは拒否して文番号つきの理由を返す。
+  表コメント（COMMENT ON TABLE）は表の表示名にする。列コメントは今は取り込まず、読み捨てたことを結果に返す（後続でデータセット側に列コメントを足す）。
+- `ask_database` は Select AI（showsql）で SQL を作り、読取専用ユーザーで実行する。`target=my_data` は利用者のデータセット
+  （VPD の owner コンテキストつき）、`sample` は共有の SH。省略時は取り込んだ表があれば my_data。
+- DB 系ツールは読取専用ユーザーのパスワード（`ADB_QUERY_PASSWORD`）がある配備だけで載せる。`ask_database` は添付が無くても載せる。
+- 図とカードでは `load_table` が Autonomous Database、`ask_database` が Select AI と Autonomous Database になる。
+- ④（利用者で答えが変わる）は、データセット表の VPD による利用者分離をそのまま使う（別の利用者には取り込んだ表の行が見えない）。
+
 ### 3.1 自社サンプルデータの持ち込み形式
 
 | 形式 | 取り込み方 | 段階 |

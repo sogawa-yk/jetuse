@@ -35,6 +35,9 @@ packages/api/tests/test_agent_files.py
 packages/api/jetuse_core/products.py
 packages/api/jetuse_core/run_trace.py
 packages/api/tests/test_run_trace.py
+packages/api/jetuse_core/agent_db_tools.py
+packages/api/jetuse_core/sql_script.py
+packages/api/tests/test_agent_db_tools.py
 packages/web/src/pages/chat/RunPanel.tsx
 
 # --- Internal 固有の検証レポート・チケット ---
