@@ -72,3 +72,4 @@ packages/api/tests/test_auth.py
 packages/api/tests/test_box_limits.py
 packages/api/tests/test_conversations_
 packages/api/tests/test_demo
+ops/e2e/agc_chat.py
