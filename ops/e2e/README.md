@@ -45,6 +45,18 @@ apigateway URL と `ocid1.*` を正規表現で `<redacted>` に置換した）�
 | マルチモーダル/音声 | OCR（画像→文字）／議事録の音声登録／リアルタイムSTTセッション／TTS合成＋health反映／翻訳 |
 | その他 | エージェント一覧／管理ダッシュボード（demoユーザーで200）／全ページ描画 |
 
+## AGC チャットの API 実機確認（`agc_chat.py`）
+
+ブラウザを使わず、配備済みアプリの API を直接呼んで確かめる（標準ライブラリだけで動く）。
+音声を添付して要約すると図が Speech と GenAI だけになること、CSV を添付して質問すると
+ADB と Select AI が出ることを JSON で出力する。
+
+```bash
+APP_URL=https://<gateway>/ AUDIO=/path/to/speech.m4a python3 ops/e2e/agc_chat.py > result.json
+```
+
+結果の JSON には実エンドポイントが入らないが、コミットする前に OCID などが混じっていないか確かめる。
+
 ## ハマりどころ（FIX-58 実機）
 
 - **Identity Domain のログインフォーム**: ユーザー名は `#idcs-signin-basic-signin-form-username`、
